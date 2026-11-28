@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Search — XPDevs Videos</title>
+    <meta name="description" content="Search the Internet Archive’s films, filter by collection, creator and year, and stream the result.">
+    <meta name="theme-color" content="#ffffff">
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="../ui.css?v=8">
+    <script>
+    (function () {
+        try {
+            var prefs = JSON.parse(localStorage.getItem('or-prefs') || '{}') || {};
+            var theme = prefs.theme || 'system';
+            var dark = theme === 'dark' || (theme === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+            if (dark) document.documentElement.classList.add('dark');
+        } catch (error) { /* ignore */ }
+    }());
+    </script>
+    <script src="../js/core.js?v=8" defer></script>
+    <script src="../js/ui.js?v=8" defer></script>
+    <script src="../js/app.js?v=8" defer></script>
+    <script src="../js/search.js?v=8" defer></script>
+</head>
+<body data-page="search" data-root="..">
+    <div id="app"></div>
+    <noscript><div class="noscript">XPDevs Videos reads public metadata from archive.org in your browser, so it needs JavaScript.</div></noscript>
+</body>
+</html>

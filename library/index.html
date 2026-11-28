@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Your library — XPDevs Videos</title>
+    <meta name="description" content="History, likes, watch later, playlists and subscriptions, stored only in this browser.">
+    <meta name="theme-color" content="#ffffff">
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="../ui.css?v=8">
+    <script>
+    (function () {
+        try {
+            var prefs = JSON.parse(localStorage.getItem('or-prefs') || '{}') || {};
+            var theme = prefs.theme || 'system';
+            var dark = theme === 'dark' || (theme === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+            if (dark) document.documentElement.classList.add('dark');
+        } catch (error) { /* ignore */ }
+    }());
+    </script>
+    <script src="../js/core.js?v=8" defer></script>
+    <script src="../js/ui.js?v=8" defer></script>
+    <script src="../js/app.js?v=8" defer></script>
+    <script src="../js/library.js?v=8" defer></script>
+</head>
+<body data-page="library" data-root="..">
+    <div id="app"></div>
+    <noscript><div class="noscript">Your library is stored by JavaScript in this browser, so it needs JavaScript.</div></noscript>
+</body>
+</html>

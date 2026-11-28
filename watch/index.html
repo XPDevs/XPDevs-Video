@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Watch — XPDevs Videos</title>
+    <meta name="description" content="Watch a film from the Internet Archive with resume, playlists and related films.">
+    <meta name="theme-color" content="#ffffff">
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="../ui.css?v=8">
+    <link rel="stylesheet" href="../player.css?v=8">
+    <script>
+    (function () {
+        try {
+            var prefs = JSON.parse(localStorage.getItem('or-prefs') || '{}') || {};
+            var theme = prefs.theme || 'system';
+            var dark = theme === 'dark' || (theme === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+            if (dark) document.documentElement.classList.add('dark');
+        } catch (error) { /* ignore */ }
+    }());
+    </script>
+    <script src="../js/core.js?v=8" defer></script>
+    <script src="../js/ui.js?v=8" defer></script>
+    <script src="../js/player.js?v=8" defer></script>
+    <script src="../js/app.js?v=8" defer></script>
+    <script src="../js/watch.js?v=8" defer></script>
+</head>
+<body data-page="watch" data-root="..">
+    <div id="app"></div>
+    <noscript><div class="noscript">The player needs JavaScript because it reads the item’s file list from archive.org.</div></noscript>
+</body>
+</html>

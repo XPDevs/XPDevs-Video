@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Channel — XPDevs Videos</title>
+    <meta name="description" content="Every film the Internet Archive credits to a creator, collected like a channel.">
+    <meta name="theme-color" content="#ffffff">
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="../ui.css?v=8">
+    <script>
+    (function () {
+        try {
+            var prefs = JSON.parse(localStorage.getItem('or-prefs') || '{}') || {};
+            var theme = prefs.theme || 'system';
+            var dark = theme === 'dark' || (theme === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+            if (dark) document.documentElement.classList.add('dark');
+        } catch (error) { /* ignore */ }
+    }());
+    </script>
+    <script src="../js/core.js?v=8" defer></script>
+    <script src="../js/ui.js?v=8" defer></script>
+    <script src="../js/app.js?v=8" defer></script>
+    <script src="../js/channel.js?v=8" defer></script>
+</head>
+<body data-page="channel" data-root="..">
+    <div id="app"></div>
+    <noscript><div class="noscript">Channels are built from archive.org creator metadata in the browser, so they need JavaScript.</div></noscript>
+</body>
+</html>
