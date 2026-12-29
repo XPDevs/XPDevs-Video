@@ -59,8 +59,8 @@
 
         return '<div class="history-row">' +
             '<a class="history-link" href="' + href + '" style="display:contents">' +
-                '<span class="thumb">' +
-                    '<img src="' + OR.esc(video.art || OR.IA.art(video.id)) + '" alt="" loading="lazy" decoding="async" onerror="this.classList.add(\'broken\')">' +
+                '<span class="thumb" data-thumb="' + OR.esc(video.id) + '" data-thumb-kind="' + (video.mediatype === 'audio' ? 'audio' : 'video') + '">' +
+                    '<img data-thumb-img src="' + OR.esc(video.art || OR.IA.art(video.id)) + '" alt="" loading="lazy" decoding="async" onerror="this.classList.add(\'broken\')">' +
                     (video.dur ? '<span class="badge">' + OR.fmtDur(video.dur) + '</span>' : '') +
                 '</span>' +
                 '<span>' +
@@ -77,8 +77,8 @@
         const first = playlist.items[0];
         const cover = first ? (first.art || OR.IA.art(first.id)) : '';
         return '<a class="playlist-card" href="' + OR.libraryHref('', { playlist: playlist.id }) + '">' +
-            '<span class="playlist-cover">' +
-                (cover ? '<img src="' + OR.esc(cover) + '" alt="" loading="lazy" onerror="this.remove()">' : '') +
+            '<span class="playlist-cover"' + (first ? ' data-thumb="' + OR.esc(first.id) + '"' : '') + '>' +
+                (cover ? '<img data-thumb-img src="' + OR.esc(cover) + '" alt="" loading="lazy" onerror="this.remove()">' : '') +
                 '<span class="pc-count">' + OR.icon('playlist', 12) + playlist.items.length + '</span>' +
             '</span>' +
             '<span class="playlist-copy">' +
@@ -179,7 +179,7 @@
         const cover = first ? (first.art || OR.IA.art(first.id)) : '';
         const head =
             '<div class="detail-head">' +
-                '<span class="detail-cover">' + (cover ? '<img src="' + OR.esc(cover) + '" alt="" loading="lazy">' : '') + '</span>' +
+                '<span class="detail-cover"' + (first ? ' data-thumb="' + OR.esc(first.id) + '"' : '') + '>' + (cover ? '<img data-thumb-img src="' + OR.esc(cover) + '" alt="" loading="lazy">' : '') + '</span>' +
                 '<div class="detail-info">' +
                     '<span class="eyebrow">Playlist</span>' +
                     '<h1>' + OR.esc(playlist.name) + '</h1>' +

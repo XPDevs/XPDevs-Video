@@ -27,7 +27,7 @@
             title: 'This item is not available',
             text: (message || 'The Archive did not return this item.') + ' It may have been removed, or the link may be wrong.',
             actionLabel: 'Back to the Archive',
-            actionHref: OR.href('index.html')
+            actionHref: OR.homeHref()
         }) + OR.footerHTML();
     }
 
@@ -60,8 +60,12 @@
     function metaHTML(item, doc) {
         const bits = [];
         if (doc && doc.downloads) bits.push(OR.fmtCount(doc.downloads) + ' views');
+        if (doc && doc.week) bits.push(OR.fmtCount(doc.week) + ' this week');
         if (item.date) bits.push('Uploaded ' + OR.esc(OR.fmtDate(item.date)));
         if (item.collections.length) bits.push(OR.esc(item.collections[0].replace(/_/g, ' ')));
+        if (doc && doc.rating >= 3.5 && doc.ratingCount >= 3) {
+            bits.push('<span class="watch-rating" title="' + OR.esc(doc.rating.toFixed(1) + ' out of 5 from ' + doc.ratingCount + ' Archive reviews') + '">' + OR.icon('star', 13) + doc.rating.toFixed(1) + '</span>');
+        }
         if (item.reviews && item.reviews.length) {
             bits.push('<a href="#archiveReviews">' + item.reviews.length + (item.reviews.length === 1 ? ' review' : ' reviews') + '</a>');
         }
@@ -164,11 +168,12 @@
             return;
         }
 
+        const poster = OR.Thumb.fromFiles(item) || item.art;
         ctx.player = OR.Player.create(shell, {
             item: item,
             kind: item.video ? 'video' : 'audio',
             source: OR.IA.fileURL(item.id, media.name),
-            poster: item.art,
+            poster: poster,
             startAt: playerStart(item),
             autoplay: true,
             hasQueue: ctx.queue.length > 1,
@@ -201,7 +206,12 @@
         const liked = OR.Store.isLiked(item.id);
         const later = OR.Store.isLater(item.id);
         const subbed = OR.Store.isSub(item.creator);
-        const snapshot = Object.assign(OR.Store.snapshot(item), { downloads: doc ? doc.downloads : 0 });
+        const snapshot = Object.assign(OR.Store.snapshot(item), {
+            downloads: doc ? doc.downloads : 0,
+            subjects: item.subjects,
+            collections: item.collections,
+            mediatype: item.kind === 'audio' ? 'audio' : 'movies'
+        });
         const queueButtons = ctx.queue.length > 1
             ? '<button class="pill-btn" id="prevBtn" type="button"' + (ctx.index <= 0 ? ' disabled' : '') + '>' + OR.icon('skipBack', 15) + ' Prev</button>' +
               '<button class="pill-btn" id="nextBtn" type="button"' + (ctx.index >= ctx.queue.length - 1 ? ' disabled' : '') + '>Next ' + OR.icon('skipForward', 15) + '</button>'
@@ -355,15 +365,21 @@
 
         async function attempt() {
             try {
-                let result = await OR.IA.search({ q: query, rows: 14, sort: 'downloads desc' });
-                let docs = OR.Rec.filter(OR.Rank.dedupe(result.docs).filter(function (doc) { return doc.id !== item.id; }));
-                if (!docs.length) {
+                const seen = new Set([item.id]);
+                const options = { seen: seen, minDownloads: 100, rows: 20 };
+                let result = await OR.IA.search({ q: query, rows: 20, sort: 'downloads desc' });
+                let docs = OR.Rec.clean(result.docs, options).slice(0, 12);
+                if (docs.length < 6) {
                     result = await OR.IA.search({
-                        q: isAudio ? 'mediatype:(audio) AND collection:(audio_music) AND format:(MP3)' : 'mediatype:(movies) AND collection:(feature_films)',
-                        rows: 12,
-                        sort: 'downloads desc'
+                        q: isAudio ? 'mediatype:(audio) AND collection:(audio_music) AND format:(MP3)' : OR.POPULAR_Q,
+                        rows: 20,
+                        sort: 'week desc'
                     });
-                    docs = OR.Rec.filter(OR.Rank.dedupe(result.docs).filter(function (doc) { return doc.id !== item.id; }));
+                    const extra = OR.Rec.clean(result.docs, options);
+                    docs = docs.concat(extra.filter(function (doc) {
+                        return !docs.some(function (kept) { return kept.id === doc.id; });
+                    })).slice(0, 12);
+                    docs.forEach(function (doc) { seen.add(doc.id); });
                 }
                 ctx.related = docs;
                 host.innerHTML = docs.length

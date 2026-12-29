@@ -25,7 +25,7 @@
             { key: 'about', label: 'About' }
         ];
         return '<section class="channel-head">' +
-            '<div class="channel-banner" aria-hidden="true"></div>' +
+            '<div class="channel-banner' + (art ? ' has-art' : '') + '" aria-hidden="true"' + (art ? ' style="--banner:url(\'' + OR.esc(art) + '\')"' : '') + '></div>' +
             '<div class="channel-info">' +
                 OR.avatar(creator, 'xl', art) +
                 '<div class="channel-id">' +
@@ -45,7 +45,7 @@
                 tabs.map(function (item) {
                     const active = item.key === tab;
                     return '<a class="channel-tab' + (active ? ' active' : '') + '" role="tab" aria-selected="' + active + '" href="' +
-                        OR.href('channel/index.html') + OR.qs({ creator: creator, tab: item.key, sort: item.key === 'videos' ? (sort === 'popular' ? '' : sort) : '' }) + '">' +
+                        OR.href('channel/') + OR.qs({ creator: creator, tab: item.key === 'videos' ? '' : item.key, sort: item.key === 'videos' && sort !== 'popular' ? sort : '' }) + '">' +
                         OR.esc(item.label) + '</a>';
                 }).join('') +
             '</div>' +
@@ -56,7 +56,7 @@
         return '<div class="search-top" role="group" aria-label="Sort films">' +
                 Object.keys(OR.SORTS).filter(function (key) { return key !== 'relevance'; }).map(function (key) {
                     return '<a class="chip' + (sort === key ? ' active' : '') + '" href="' +
-                        OR.href('channel/index.html') + OR.qs({ creator: creator, sort: key === 'popular' ? '' : key }) + '">' +
+                        OR.href('channel/') + OR.qs({ creator: creator, sort: key === 'popular' ? '' : key }) + '">' +
                         OR.esc(OR.SORTS[key].label) + '</a>';
                 }).join('') +
             '</div>';
@@ -134,8 +134,10 @@
 
             document.title = creator + ' — XPDevs Videos';
             const query = 'mediatype:(movies) AND creator:("' + OR.escapeLucene(creator) + '")';
-            const result = await OR.IA.search({ q: query, rows: 30, sort: OR.sortValue(sort) });
-            const docs = OR.Rank.dedupe(result.docs);
+            const extra = sort === 'topRated' ? ' AND avg_rating:[4.5 TO 5] AND num_reviews:[10 TO *]' : '';
+            const result = await OR.IA.search({ q: query + extra, rows: 30, sort: OR.sortValue(sort) });
+            let docs = OR.Rec.clean(result.docs, { minDownloads: 0 });
+            if (sort === 'topRated') docs = OR.Rank.byQuality(docs);
 
             let bodyHTML;
             if (tab === 'about') {
@@ -167,8 +169,8 @@
                 moreBtn.disabled = true;
                 moreBtn.textContent = 'Loading…';
                 try {
-                    const next = await OR.IA.search({ q: query, rows: 30, page: page, sort: OR.sortValue(sort) });
-                    const fresh = OR.Rank.dedupe(next.docs).filter(function (doc) { return !seen.has(doc.id); });
+                    const next = await OR.IA.search({ q: query + extra, rows: 30, page: page, sort: OR.sortValue(sort) });
+                    const fresh = OR.Rec.clean(next.docs, { minDownloads: 0 }).filter(function (doc) { return !seen.has(doc.id); });
                     fresh.forEach(function (doc) { seen.add(doc.id); });
                     grid.insertAdjacentHTML('beforeend', fresh.map(function (doc) { return OR.videoCard(doc); }).join(''));
                     shown += fresh.length;
