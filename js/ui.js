@@ -49,7 +49,11 @@
         shuffle: '<path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="m15 15 6 6"/><path d="M4 4l5 5"/>',
         tv: '<rect x="2.8" y="6.5" width="18.4" height="12.5" rx="2"/><path d="m8 2.6 4 3.4 4-3.4"/>',
         eyeOff: '<path d="M3 3l18 18"/><path d="M10.6 5.2A10.4 10.4 0 0 1 12 5c5.5 0 9.5 4.5 10 7-.2 1-.9 2.2-2 3.3"/><path d="M6.3 6.4C4.2 7.9 2.6 10.1 2 12c.5 2.5 4.5 7 10 7 1.6 0 3.1-.4 4.4-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
-        music: '<path d="M9 18V5l10-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="16" cy="16" r="3"/>'
+        music: '<path d="M9 18V5l10-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="16" cy="16" r="3"/>',
+        trending: '<path d="M3 17.5 9 11l4 4 8-8.5"/><path d="M15 6.5h6v6"/>',
+        star: '<path d="m12 3.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/>',
+        compass: '<circle cx="12" cy="12" r="8.5"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
+        sparkles: '<path d="M12 3.5 13.7 8l4.5 1.7-4.5 1.7L12 16l-1.7-4.6L5.8 9.7 10.3 8z"/><path d="m18.5 15.5.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/>'
     };
 
     OR.icon = function (name, size) {
@@ -91,6 +95,17 @@
         return null;
     };
 
+    function ratingBit(video) {
+        const rating = Number(video.rating) || 0;
+        const count = Number(video.ratingCount) || 0;
+        if (rating < 3.5 || count < 3) return '';
+        return '<span class="rate" title="' + OR.esc(rating.toFixed(1) + ' out of 5 from ' + count + ' Archive reviews') + '">' + OR.icon('star', 11) + rating.toFixed(1) + '</span>';
+    }
+
+    function thumbKind(video) {
+        return video.mediatype === 'audio' ? 'audio' : 'video';
+    }
+
     OR.videoCard = function (video, options) {
         const opts = options || {};
         const creator = video.creator || 'Internet Archive';
@@ -108,8 +123,8 @@
         rememberCard(video);
 
         return '<article class="card" data-id="' + OR.esc(video.id) + '">' +
-            '<div class="thumb">' +
-                '<img src="' + OR.esc(video.art || OR.IA.art(video.id)) + '" alt="" loading="lazy" decoding="async" onerror="this.classList.add(\'broken\')">' +
+            '<div class="thumb" data-thumb="' + OR.esc(video.id) + '" data-thumb-kind="' + thumbKind(video) + '">' +
+                '<img data-thumb-img src="' + OR.esc(video.art || OR.IA.art(video.id)) + '" alt="" loading="lazy" decoding="async" onerror="this.classList.add(\'broken\')">' +
                 (isAudio ? '<span class="kind-badge">' + OR.icon('music', 11) + 'Music</span>' : '') +
                 (duration ? '<span class="badge">' + OR.fmtDur(duration) + '</span>' : '') +
                 (progress > 1 ? '<span class="thumb-progress"><span style="width:' + progress.toFixed(1) + '%"></span></span>' : '') +
@@ -126,6 +141,7 @@
                     '<p class="card-meta">' +
                         '<a class="card-channel" href="' + channelHref + '">' + OR.esc(creator) + '</a>' +
                         (meta.length ? ' <span class="dot">·</span> ' + meta.join(' <span class="dot">·</span> ') : '') +
+                        (ratingBit(video) ? ' <span class="dot">·</span> ' + ratingBit(video) : '') +
                     '</p>' +
                 '</div>' +
             '</div>' +
@@ -146,8 +162,8 @@
         rememberCard(video);
 
         return '<article class="row-card" data-id="' + OR.esc(video.id) + '">' +
-            '<a class="row-thumb" href="' + href + '" aria-label="' + OR.esc(video.title) + '">' +
-                '<img src="' + OR.esc(video.art || OR.IA.art(video.id)) + '" alt="" loading="lazy" decoding="async" onerror="this.classList.add(\'broken\')">' +
+            '<a class="row-thumb" data-thumb="' + OR.esc(video.id) + '" data-thumb-kind="' + thumbKind(video) + '" href="' + href + '" aria-label="' + OR.esc(video.title) + '">' +
+                '<img data-thumb-img src="' + OR.esc(video.art || OR.IA.art(video.id)) + '" alt="" loading="lazy" decoding="async" onerror="this.classList.add(\'broken\')">' +
                 (video.mediatype === 'audio' ? '<span class="kind-badge">' + OR.icon('music', 11) + 'Music</span>' : '') +
                 (video.runtime ? '<span class="badge">' + OR.fmtDur(video.runtime) + '</span>' : '') +
             '</a>' +
@@ -156,9 +172,11 @@
                     '<a class="row-title" href="' + href + '">' + OR.esc(video.title) + '</a>' +
                     '<button class="card-more" type="button" data-card-more="' + OR.esc(video.id) + '" aria-label="More actions for ' + OR.esc(video.title) + '">' + OR.icon('dots', 18) + '</button>' +
                 '</div>' +
-                '<p class="row-meta">' + meta.join(' <span class="dot">·</span> ') + '</p>' +
+                '<p class="row-meta">' + meta.join(' <span class="dot">·</span> ') +
+                    (ratingBit(video) ? ' <span class="dot">·</span> ' + ratingBit(video) : '') +
+                '</p>' +
                 '<a class="row-channel" href="' + channelHref + '">' + OR.avatar(creator, 'sm') + OR.esc(creator) + '</a>' +
-                (video.desc ? '<p class="row-desc">' + OR.esc(OR.summarize(video.desc, 220)) + '</p>' : '') +
+                (video.desc ? '<p class="row-desc">' + OR.esc(OR.summarize(video.desc, 210)) + '</p>' : '') +
                 (tags ? '<div class="row-tags">' + tags + '</div>' : '') +
             '</div>' +
         '</article>';
@@ -170,8 +188,8 @@
         if (video.year) meta.push(OR.esc(video.year));
         rememberCard(video);
         return '<a class="side-card" data-id="' + OR.esc(video.id) + '" href="' + OR.watchHref(video.id) + '">' +
-            '<span class="thumb">' +
-                '<img src="' + OR.esc(video.art || OR.IA.art(video.id)) + '" alt="" loading="lazy" decoding="async" onerror="this.classList.add(\'broken\')">' +
+            '<span class="thumb" data-thumb="' + OR.esc(video.id) + '" data-thumb-kind="' + thumbKind(video) + '">' +
+                '<img data-thumb-img src="' + OR.esc(video.art || OR.IA.art(video.id)) + '" alt="" loading="lazy" decoding="async" onerror="this.classList.add(\'broken\')">' +
                 (video.mediatype === 'audio' ? '<span class="kind-badge">' + OR.icon('music', 11) + 'Music</span>' : '') +
                 (video.runtime ? '<span class="badge">' + OR.fmtDur(video.runtime) + '</span>' : '') +
             '</span>' +
@@ -186,7 +204,7 @@
     OR.queueRow = function (video, index, current, listId) {
         return '<a class="queue-row' + (current ? ' current' : '') + '" href="' + OR.watchHref(video.id, { list: listId, i: index }) + '">' +
             '<span class="q-n">' + (index + 1) + '</span>' +
-            '<span class="thumb"><img src="' + OR.esc(video.art || OR.IA.art(video.id)) + '" alt="" loading="lazy" onerror="this.classList.add(\'broken\')"></span>' +
+            '<span class="thumb" data-thumb="' + OR.esc(video.id) + '"><img data-thumb-img src="' + OR.esc(video.art || OR.IA.art(video.id)) + '" alt="" loading="lazy" onerror="this.classList.add(\'broken\')"></span>' +
             '<span class="q-t">' + OR.esc(video.title) + '</span>' +
         '</a>';
     };
@@ -247,6 +265,75 @@
     };
 
     /* ---------------------------------------------------------- catalog pieces */
+    /* ---------------------------------------------------------- shelves */
+    OR.shelfHTML = function (options) {
+        const opts = options || {};
+        return '<section class="shelf" data-shelf="' + OR.esc(opts.key || '') + '">' +
+            '<div class="shelf-head">' +
+                '<div class="shelf-title-wrap">' +
+                    '<h2>' + (opts.icon ? OR.icon(opts.icon, 18) : '') + OR.esc(opts.title) + '</h2>' +
+                    (opts.blurb ? '<p class="shelf-sub">' + OR.esc(opts.blurb) + '</p>' : '') +
+                '</div>' +
+                '<div class="shelf-nav">' +
+                    (opts.href ? '<a class="shelf-all" href="' + opts.href + '">View all</a>' : '') +
+                    '<button type="button" data-dir="-1" aria-label="Scroll left">' + OR.icon('left', 17) + '</button>' +
+                    '<button type="button" data-dir="1" aria-label="Scroll right">' + OR.icon('right', 17) + '</button>' +
+                '</div>' +
+            '</div>' +
+            '<div class="shelf-row">' + OR.skeletonsGrid(opts.skeletons || 4) + '</div>' +
+        '</section>';
+    };
+
+    OR.wireShelf = function (section) {
+        if (!section) return;
+        const row = section.querySelector('.shelf-row');
+        if (!row) return;
+        Array.prototype.forEach.call(section.querySelectorAll('[data-dir]'), function (button) {
+            button.addEventListener('click', function () {
+                row.scrollBy({ left: row.clientWidth * 0.85 * Number(button.getAttribute('data-dir')), behavior: 'smooth' });
+            });
+        });
+    };
+
+    OR.fillShelf = async function (section, query, sort, options) {
+        if (!section) return;
+        const opts = options || {};
+        const row = section.querySelector('.shelf-row');
+        if (!row) return;
+        const skip = opts.skip || null;
+        const want = opts.rows || 14;
+        try {
+            /* With a skip set (a shelf inside the home feed), ask for more rows so
+               the shelf adds films the feed has not already shown. */
+            const result = await OR.IA.search({ q: query, rows: skip ? Math.max(want * 6, 100) : want, sort: sort || 'downloads desc' });
+            let docs = OR.Rec.clean(result.docs, { minDownloads: opts.minDownloads != null ? opts.minDownloads : 100 });
+            if (sort === 'avg_rating desc') docs = OR.Rank.byQuality(docs);
+            if (skip) {
+                docs = docs.filter(function (doc) { return !skip.has(doc.id); });
+                docs.slice(0, want).forEach(function (doc) { skip.add(doc.id); });
+            }
+            docs = docs.slice(0, want);
+            if (!docs.length) {
+                section.remove();
+                return;
+            }
+            row.innerHTML = docs.map(function (doc) { return OR.videoCard(doc); }).join('');
+        } catch (error) {
+            row.innerHTML = '<div class="shelf-note">Could not reach the Archive. <button class="link-btn" type="button" data-lane-retry>Retry</button></div>';
+            const retry = row.querySelector('[data-lane-retry]');
+            if (retry) retry.addEventListener('click', function () {
+                row.innerHTML = OR.skeletonsGrid(opts.skeletons || 4);
+                OR.fillShelf(section, query, sort, options);
+            });
+        }
+    };
+
+    OR.shelfHref = function (shelf) {
+        if (shelf.key === 'trending') return OR.trendingHref({ tab: 'week' });
+        if (shelf.key === 'toprated') return OR.trendingHref({ tab: 'top' });
+        return OR.searchHref({ chip: shelf.chip });
+    };
+
     OR.chipsHTML = function (active, hrefFor) {
         return '<nav class="chiprow" aria-label="Categories">' + OR.CHIPS.map(function (chip) {
             const href = hrefFor ? hrefFor(chip.key) : OR.searchHref({ chip: chip.key === 'all' ? '' : chip.key });
@@ -267,9 +354,10 @@
         return '<footer class="site-footer">' +
             '<div><strong>XPDevs Videos</strong> · an XPDevs product. Films and music stream from archive.org. Not affiliated with the Internet Archive or YouTube.</div>' +
             '<div class="f-links">' +
-                '<a href="' + OR.href('about/index.html') + '">About</a>' +
-                '<a href="' + OR.href('about/index.html') + '#privacy">Privacy</a>' +
-                '<a href="' + OR.href('about/index.html') + '#sources">Sources</a>' +
+                '<a href="' + OR.aboutHref() + '">About</a>' +
+                '<a href="' + OR.trendingHref() + '">Trending</a>' +
+                '<a href="' + OR.aboutHref('privacy') + '">Privacy</a>' +
+                '<a href="' + OR.aboutHref('sources') + '">Sources</a>' +
                 '<a href="https://github.com/XPDevs" target="_blank" rel="noopener">XPDevs</a>' +
                 '<a href="https://archive.org" target="_blank" rel="noopener">archive.org</a>' +
             '</div>' +
@@ -422,7 +510,7 @@
                         const first = playlist.items[0];
                         const cover = first ? (first.art || OR.IA.art(first.id)) : '';
                         return '<button type="button" class="save-row' + (on ? ' on' : '') + '" data-pl="' + playlist.id + '">' +
-                            '<span class="save-thumb">' + (cover ? '<img src="' + OR.esc(cover) + '" alt="" loading="lazy" onerror="this.remove()">' : '') + '</span>' +
+                            '<span class="save-thumb"' + (first ? ' data-thumb="' + OR.esc(first.id) + '"' : '') + '>' + (cover ? '<img data-thumb-img src="' + OR.esc(cover) + '" alt="" loading="lazy" onerror="this.remove()">' : '') + '</span>' +
                             '<span class="save-name">' + OR.esc(playlist.name) +
                                 '<span class="save-count">' + playlist.items.length + (playlist.items.length === 1 ? ' video' : ' videos') + '</span></span>' +
                             '<span class="save-check">' + OR.icon('check', 13) + '</span>' +
@@ -476,7 +564,7 @@
         const layer = OR.openSheet(
             '<div class="sheet menu-sheet" role="dialog" aria-modal="true" aria-labelledby="cardMenuTitle">' +
                 '<div class="menu-head">' +
-                    '<span class="menu-thumb"><img src="' + OR.esc(video.art || OR.IA.art(video.id)) + '" alt="" loading="lazy" onerror="this.remove()"></span>' +
+                    '<span class="menu-thumb" data-thumb="' + OR.esc(video.id) + '" data-thumb-kind="' + thumbKind(video) + '"><img data-thumb-img src="' + OR.esc(video.art || OR.IA.art(video.id)) + '" alt="" loading="lazy" onerror="this.remove()"></span>' +
                     '<div class="menu-meta">' +
                         '<div class="menu-title" id="cardMenuTitle">' + OR.esc(video.title || video.id) + '</div>' +
                         '<div class="menu-sub">' + OR.esc(creator) + (video.year ? ' · ' + OR.esc(video.year) : '') + '</div>' +
@@ -546,17 +634,19 @@
 
     function hideRecommendations() {
         Array.prototype.forEach.call(
-            document.querySelectorAll('#homeGrid .card[data-id], #shelves .card[data-id], #related .side-card[data-id]'),
+            document.querySelectorAll('#feed .card[data-id], #topShelves .card[data-id], #related .side-card[data-id]'),
             function (card) {
                 const candidate = OR.cardById(card.getAttribute('data-id'));
                 if (candidate && OR.Rec.isBlocked(candidate)) card.remove();
             }
         );
-        Array.prototype.forEach.call(document.querySelectorAll('#shelves .shelf'), function (section) {
+        Array.prototype.forEach.call(document.querySelectorAll('.shelf'), function (section) {
             const row = section.querySelector('.shelf-row');
             if (row && !row.children.length) section.remove();
         });
     }
+
+    OR.hideRecommendations = hideRecommendations;
 
     let cardActionsBound = false;
 
@@ -592,114 +682,426 @@
 
     bindCardActions();
 
-    /* ---------------------------------------------------------- hover frames */
-    /* A card's poster is whatever archive.org supplies. On hover, resolve the
-       item's actual video derivative, seek a little way in and paint that frame
-       over the thumbnail. Only the card under the pointer is touched, so the
-       home feed never downloads a video per card. */
-    let frameTimer = null;
-    let hoverFrame = null;
+    /* ---------------------------------------------------------- thumbnails */
+    /* Archive poster images are only 180px wide, so every card starts with
+       that poster and upgrades itself once it scrolls near the viewport:
+         1. a large still from the item: its uploaded Item Image, the biggest
+            filmstrip frame, or the original cover art for music;
+         2. for older films that only carry the small generated frames, a
+            paused frame from the film's own MP4, shown inside the card.
+       Resolved stills are cached per browser for a week. Hovering a card
+       plays its frame for a few seconds. Nothing leaves the browser. */
+    const Thumb = OR.Thumb = (function () {
+        const entries = new WeakMap();
+        const mem = new Map();
+        const probed = new Map();
+        const failedMeta = new Set();
+        const metaQueue = [];
+        const frameQueue = [];
+        const liveFrames = [];
+        const MAX_META = 3;
+        const MAX_FRAME_JOBS = 2;
+        const MAX_LIVE_FRAMES = 12;
+        let metaActive = 0;
+        let frameActive = 0;
+        let observer = null;
+        let scanQueued = false;
 
-    function dropHoverFrame() {
-        if (frameTimer) {
-            clearTimeout(frameTimer.timer);
-            frameTimer = null;
+        function enabled() {
+            const prefs = OR.Store.prefs();
+            if (prefs.hqThumbs === false) return false;
+            const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+            if (conn && (conn.saveData || /(^|-)2g$/.test(conn.effectiveType || ''))) return false;
+            return true;
         }
-        if (!hoverFrame) return;
-        const current = hoverFrame;
-        hoverFrame = null;
-        if (current.video) {
-            try {
-                current.video.pause();
-                current.video.removeAttribute('src');
-                current.video.load();
-            } catch (error) { /* already gone */ }
-            current.video.remove();
+
+        function loadMeta(id) {
+            return new Promise(function (resolve, reject) {
+                metaQueue.push({ id: id, resolve: resolve, reject: reject });
+                pumpMeta();
+            });
         }
-    }
 
-    function beginHoverFrame(thumb) {
-        const card = thumb.closest('[data-id]');
-        if (!card) return;
-        const id = card.getAttribute('data-id');
-        if (!id) return;
-
-        hoverFrame = { thumb: thumb, id: id, video: null };
-        OR.IA.metadata(id).then(function (item) {
-            if (!hoverFrame || hoverFrame.thumb !== thumb || !thumb.isConnected) return;
-            if (!item.video || !item.video.name) return;
-
-            const video = document.createElement('video');
-            video.className = 'thumb-frame';
-            video.muted = true;
-            video.playsInline = true;
-            video.preload = 'auto';
-            video.setAttribute('aria-hidden', 'true');
-            video.src = OR.IA.fileURL(item.id, item.video.name);
-
-            let revealed = false;
-            function reveal() {
-                if (revealed || !video.videoWidth) return;
-                revealed = true;
-                video.classList.add('show');
+        function pumpMeta() {
+            while (metaActive < MAX_META && metaQueue.length) {
+                const job = metaQueue.shift();
+                metaActive += 1;
+                OR.IA.metadata(job.id).then(function (item) {
+                    metaActive -= 1;
+                    job.resolve(item);
+                    pumpMeta();
+                }, function (error) {
+                    metaActive -= 1;
+                    job.reject(error);
+                    pumpMeta();
+                });
             }
+        }
 
-            hoverFrame.video = video;
-            thumb.appendChild(video);
+        /* Ordered still candidates from an item's file list. `min` is the
+           narrowest width worth showing at card size. */
+        function pickStatic(item) {
+            const files = (item && Array.isArray(item.files) ? item.files : []).filter(function (file) { return file && file.name; });
+            const image = function (name) { return /\.(jpe?g|png)$/i.test(String(name || '')); };
+            const bytes = function (file) { return Number(file.size) || 0; };
+            const big = function (a, b) { return bytes(b) - bytes(a); };
+            const out = [];
+            const add = function (file, min) {
+                if (!file || !file.name) return;
+                const url = OR.IA.fileURL(item.id, file.name);
+                if (out.some(function (entry) { return entry.url === url; })) return;
+                out.push({ url: url, min: min || 340 });
+            };
 
-            video.addEventListener('loadeddata', function () {
-                const duration = video.duration || item.video.length || 0;
-                const target = duration > 1 ? Math.min(Math.max(duration * 0.1, 2), 25) : 0;
-                if (!target) {
-                    reveal();
+            const itemImages = files.filter(function (file) { return file.format === 'Item Image' && image(file.name); }).sort(big);
+            itemImages.slice(0, 1).forEach(function (file) { add(file, 360); });
+
+            const strips = files.filter(function (file) {
+                return file.format === 'Thumbnail' && image(file.name) && !/000001\.(jpe?g|png)$/i.test(file.name);
+            }).sort(big);
+            strips.slice(0, 2).forEach(function (file) { add(file, 420); });
+
+            if (!out.length || item.kind === 'audio') {
+                const covers = files.filter(function (file) {
+                    return /^(jpeg|png)$/i.test(file.format || '') && image(file.name) &&
+                        !/^__ia_thumb/i.test(file.name) && !/spectrogram/i.test(file.name) &&
+                        !/_thumb\./i.test(file.name) && bytes(file) >= 15000 && bytes(file) <= 9000000;
+                }).sort(big);
+                covers.slice(0, 2).forEach(function (file) { add(file, 300); });
+            }
+            return out.slice(0, 3);
+        }
+
+        function probe(url) {
+            if (probed.has(url)) return Promise.resolve(probed.get(url));
+            return new Promise(function (resolve) {
+                const img = new Image();
+                let done = false;
+                const finish = function (width) {
+                    if (done) return;
+                    done = true;
+                    probed.set(url, width);
+                    resolve(width);
+                };
+                img.onload = function () { finish(img.naturalWidth || 0); };
+                img.onerror = function () { finish(0); };
+                setTimeout(function () { finish(0); }, 9000);
+                img.src = url;
+            });
+        }
+
+        function applySrc(entry, src) {
+            if (!src || !entry.img) return;
+            const commit = function () {
+                if (!entry.el.isConnected) return;
+                entry.img.src = src;
+                entry.el.classList.add('hq');
+            };
+            if (probed.has(src)) { commit(); return; }
+            const pre = new Image();
+            pre.onload = function () { probed.set(src, pre.naturalWidth || 0); commit(); };
+            pre.onerror = function () { probed.set(src, 0); };
+            pre.src = src;
+        }
+
+        function pauseEntry(entry) {
+            if (!entry || !entry.video) return;
+            try { entry.video.pause(); } catch (error) { /* gone */ }
+        }
+
+        function releaseEntry(entry) {
+            const video = entry.video;
+            entry.video = null;
+            const index = liveFrames.indexOf(entry);
+            if (index > -1) liveFrames.splice(index, 1);
+            if (!video) return;
+            try {
+                video.pause();
+                video.removeAttribute('src');
+                video.load();
+            } catch (error) { /* gone */ }
+            video.remove();
+            if (entry.status === 'frame') entry.status = 'resting';
+        }
+
+        function watchLive(entry) {
+            if (liveFrames.indexOf(entry) === -1) liveFrames.push(entry);
+            while (liveFrames.length > MAX_LIVE_FRAMES) {
+                let victim = null;
+                for (let i = 0; i < liveFrames.length; i += 1) {
+                    const candidate = liveFrames[i];
+                    if (candidate !== entry && !candidate.wanted && !candidate.hovered && candidate.el.isConnected) { victim = candidate; break; }
+                }
+                if (!victim) break;
+                releaseEntry(victim);
+            }
+        }
+
+        function frameTarget(duration, preferred) {
+            if (preferred && preferred > 0) return preferred;
+            if (!duration || !isFinite(duration)) return 6;
+            return Math.min(Math.max(duration * 0.12, 4), 600);
+        }
+
+        function startFrame(job) {
+            return new Promise(function (resolve) {
+                const entry = job.entry;
+                const item = job.item;
+                const el = entry.el;
+                const file = item && item.video;
+                if (!file || !file.name) { resolve(false); return; }
+
+                const video = document.createElement('video');
+                video.className = 'thumb-frame';
+                video.muted = true;
+                video.playsInline = true;
+                video.preload = 'auto';
+                video.setAttribute('aria-hidden', 'true');
+                video.setAttribute('tabindex', '-1');
+                let settled = false;
+                let timer = null;
+
+                function finish(ok) {
+                    if (settled) return;
+                    settled = true;
+                    clearTimeout(timer);
+                    if (!ok) {
+                        try {
+                            video.pause();
+                            video.removeAttribute('src');
+                            video.load();
+                        } catch (error) { /* gone */ }
+                        video.remove();
+                    }
+                    resolve(ok);
+                }
+
+                timer = setTimeout(function () { finish(false); }, 14000);
+                video.addEventListener('loadedmetadata', function () {
+                    const target = frameTarget(video.duration || item.runtime, job.preferred || 0);
+                    entry.frameTime = target;
+                    try { video.currentTime = target; } catch (error) { finish(false); }
+                }, { once: true });
+                video.addEventListener('seeked', function () {
+                    if (!el.isConnected) { finish(false); return; }
+                    video.classList.add('show');
+                    el.classList.add('hq');
+                    finish(true);
+                }, { once: true });
+                video.addEventListener('error', function () { finish(false); }, { once: true });
+                video.src = OR.IA.fileURL(item.id, file.name);
+                el.appendChild(video);
+            });
+        }
+
+        function pumpFrames() {
+            while (frameActive < MAX_FRAME_JOBS && frameQueue.length) {
+                const job = frameQueue.shift();
+                const entry = job.entry;
+                if (!entry.el.isConnected || (!entry.wanted && !entry.hovered)) {
+                    entry.el.classList.remove('thumb-loading');
+                    if (entry.status === 'frame-pending') entry.status = 'resting';
+                    continue;
+                }
+                frameActive += 1;
+                startFrame(job).then(function (ok) {
+                    frameActive -= 1;
+                    entry.el.classList.remove('thumb-loading');
+                    if (ok) {
+                        entry.video = entry.el.querySelector('.thumb-frame');
+                        entry.status = 'frame';
+                        entry.noFrame = false;
+                        watchLive(entry);
+                        if (entry.hovered) hover(entry.el, true);
+                    } else if (entry.wanted || entry.hovered) {
+                        entry.status = 'none';
+                        entry.noFrame = true;
+                    } else {
+                        entry.status = 'resting';
+                    }
+                    pumpFrames();
+                });
+            }
+        }
+
+        function requestFrame(entry, priority) {
+            if (!entry.item || !entry.item.video || !entry.item.video.name || !enabled()) return;
+            if (entry.status === 'frame' || entry.status === 'frame-pending') {
+                if (priority && entry.status === 'frame-pending') {
+                    const index = frameQueue.findIndex(function (job) { return job.entry === entry; });
+                    if (index > 0) frameQueue.unshift(frameQueue.splice(index, 1)[0]);
+                }
+                return;
+            }
+            if (entry.noFrame) return;
+            entry.status = 'frame-pending';
+            entry.el.classList.add('thumb-loading');
+            const job = { entry: entry, item: entry.item, preferred: entry.frameTime || 0 };
+            if (priority || entry.hovered) frameQueue.unshift(job);
+            else frameQueue.push(job);
+            pumpFrames();
+        }
+
+        async function resolve(el) {
+            const entry = entries.get(el);
+            if (!entry || entry.status !== 'idle') return;
+            if (!enabled()) return;
+            entry.status = 'resolving';
+            const id = entry.id;
+            const cached = mem.get(id) || OR.Store.thumb(id);
+            if (cached && cached.src) {
+                mem.set(id, cached);
+                applySrc(entry, cached.src);
+                entry.status = 'image';
+                return;
+            }
+            let item = null;
+            if (!failedMeta.has(id)) {
+                try { item = await loadMeta(id); } catch (error) { failedMeta.add(id); }
+            }
+            entry.item = item || null;
+            if (!el.isConnected || entry.status !== 'resolving') return;
+            if (!item) { entry.status = 'none'; return; }
+            const candidates = pickStatic(item);
+            for (let i = 0; i < candidates.length; i += 1) {
+                const width = await probe(candidates[i].url);
+                if (!el.isConnected) return;
+                if (width && width >= candidates[i].min) {
+                    applySrc(entry, candidates[i].url);
+                    mem.set(id, { src: candidates[i].url });
+                    OR.Store.setThumb(id, { src: candidates[i].url });
+                    entry.status = 'image';
                     return;
                 }
-                try { video.currentTime = target; } catch (error) { reveal(); }
-                setTimeout(reveal, 900);
-            });
-            video.addEventListener('seeked', reveal);
-            video.addEventListener('error', function () {
-                if (hoverFrame && hoverFrame.thumb === thumb) dropHoverFrame();
-            });
-            video.load();
-        }).catch(function () {
-            /* No derivative or no network: the poster stays as-is. */
-        });
-    }
+            }
+            if (item.video && item.video.name) {
+                entry.status = 'resting';
+                if (entry.wanted || entry.hovered) requestFrame(entry, entry.hovered);
+            } else {
+                entry.status = 'none';
+            }
+        }
 
-    function frameThumbFor(target) {
-        if (!target || !target.closest) return null;
-        return target.closest('.card .thumb, .row-card .row-thumb, .side-card .thumb');
-    }
+        function hover(el, on) {
+            const entry = entries.get(el);
+            if (!entry) return;
+            if (on) {
+                if (!enabled()) return;
+                entry.hovered = true;
+                entry.wanted = true;
+                if (!observer) return;
+                if (entry.status === 'idle') resolve(el);
+                else if (entry.status === 'resting') requestFrame(entry, true);
+                else if (entry.status === 'frame-pending') requestFrame(entry, true);
+                if (entry.video) {
+                    clearTimeout(entry.hoverTimer);
+                    const video = entry.video;
+                    video.muted = true;
+                    if (Math.abs((video.currentTime || 0) - (entry.frameTime || 0)) > 2) {
+                        try { video.currentTime = entry.frameTime || 0; } catch (error) { /* ignore */ }
+                    }
+                    const attempt = video.play();
+                    if (attempt && attempt.catch) attempt.catch(function () { /* blocked */ });
+                    entry.hoverTimer = setTimeout(function () { pauseEntry(entry); }, 7000);
+                }
+            } else {
+                entry.hovered = false;
+                clearTimeout(entry.hoverTimer);
+                pauseEntry(entry);
+            }
+        }
 
+        function observe(entry) {
+            if (!observer) {
+                observer = new IntersectionObserver(function (records) {
+                    records.forEach(function (record) {
+                        const el = record.target;
+                        const item = entries.get(el);
+                        if (!item) return;
+                        if (record.isIntersecting) {
+                            item.wanted = true;
+                            if (item.status === 'idle') resolve(el);
+                            else if (item.status === 'resting' && item.item && !item.noFrame) requestFrame(item, false);
+                        } else {
+                            item.wanted = false;
+                            pauseEntry(item);
+                        }
+                    });
+                }, { rootMargin: '320px 0px' });
+            }
+            observer.observe(entry.el);
+        }
+
+        function attach(root) {
+            if (!root || !root.querySelectorAll) return;
+            const nodes = root.querySelectorAll('[data-thumb]');
+            Array.prototype.forEach.call(nodes, function (el) {
+                if (entries.has(el)) return;
+                const img = el.querySelector('[data-thumb-img]');
+                const id = el.getAttribute('data-thumb');
+                if (!img || !id) return;
+                const entry = {
+                    el: el, img: img, id: id,
+                    status: 'idle', wanted: false, hovered: false,
+                    item: null, video: null, frameTime: 0, hoverTimer: null,
+                    noFrame: el.getAttribute('data-thumb-kind') === 'audio'
+                };
+                entries.set(el, entry);
+                const cached = mem.get(id);
+                if (cached && cached.src) {
+                    img.src = cached.src;
+                    el.classList.add('hq');
+                    entry.status = 'image';
+                    return;
+                }
+                observe(entry);
+            });
+        }
+
+        function scan() {
+            if (scanQueued) return;
+            scanQueued = true;
+            const run = function () { scanQueued = false; attach(document); };
+            if (window.requestAnimationFrame) requestAnimationFrame(run);
+            else setTimeout(run, 50);
+        }
+
+        function boot() {
+            attach(document);
+            if (window.MutationObserver) {
+                new MutationObserver(scan).observe(document.body, { childList: true, subtree: true });
+            }
+        }
+
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true });
+        else boot();
+
+        return {
+            attach: attach,
+            hover: hover,
+            enabled: enabled,
+            /* Best large still for the watch page, known before any probing. */
+            fromFiles: function (item) {
+                const candidates = pickStatic(item);
+                return candidates.length ? candidates[0].url : '';
+            }
+        };
+    })();
+
+    /* Hover playback: the same frame video the card already upgraded to plays
+       silently for a few seconds, the way a video site previews a title. */
     if (window.matchMedia && window.matchMedia('(any-hover: hover)').matches) {
         document.addEventListener('pointerover', function (event) {
-            const thumb = frameThumbFor(event.target);
-            if (!thumb) return;
-            if (hoverFrame && hoverFrame.thumb === thumb) return;
-            if (frameTimer && frameTimer.thumb === thumb) return;
-            dropHoverFrame();
-
-            const card = thumb.closest('[data-id]');
-            const video = card ? OR.cardById(card.getAttribute('data-id')) : null;
-            if (video && video.mediatype === 'audio') return;
-
-            frameTimer = {
-                thumb: thumb,
-                timer: setTimeout(function () {
-                    frameTimer = null;
-                    beginHoverFrame(thumb);
-                }, 350)
-            };
-        });
-
-        document.addEventListener('pointerout', function (event) {
-            const thumb = frameThumbFor(event.target);
+            const thumb = event.target && event.target.closest ? event.target.closest('[data-thumb]') : null;
             if (!thumb) return;
             if (event.relatedTarget && thumb.contains(event.relatedTarget)) return;
-            if ((hoverFrame && hoverFrame.thumb === thumb) || (frameTimer && frameTimer.thumb === thumb)) {
-                dropHoverFrame();
-            }
+            Thumb.hover(thumb, true);
+        });
+        document.addEventListener('pointerout', function (event) {
+            const thumb = event.target && event.target.closest ? event.target.closest('[data-thumb]') : null;
+            if (!thumb) return;
+            if (event.relatedTarget && thumb.contains(event.relatedTarget)) return;
+            Thumb.hover(thumb, false);
         });
     }
 

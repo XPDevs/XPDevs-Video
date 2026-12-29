@@ -10,8 +10,9 @@
     OR.pages = OR.pages || {};
 
     const PRIMARY = [
-        { key: 'home', label: 'Home', icon: 'home', href: function () { return OR.href('index.html'); } },
-        { key: 'subs', label: 'Subscriptions', icon: 'users', href: function () { return OR.libraryHref('subscriptions'); } },
+        { key: 'home', label: 'Home', icon: 'home', href: function () { return OR.homeHref(); } },
+        { key: 'trending', label: 'Trending', icon: 'trending', href: function () { return OR.trendingHref(); } },
+        { key: 'subs', label: 'Subscriptions', icon: 'users', href: function () { return OR.subsHref(); } },
         { key: 'library', label: 'You', icon: 'library', keys: ['library', 'history'], href: function () { return OR.libraryHref('history'); } }
     ];
 
@@ -23,15 +24,15 @@
     ];
 
     const TABS = [
-        { key: 'home', label: 'Home', icon: 'home', href: function () { return OR.href('index.html'); } },
-        { key: 'search', label: 'Search', icon: 'search', href: function () { return OR.searchHref({}); } },
-        { key: 'subs', label: 'Subscriptions', icon: 'users', href: function () { return OR.libraryHref('subscriptions'); } },
+        { key: 'home', label: 'Home', icon: 'home', href: function () { return OR.homeHref(); } },
+        { key: 'trending', label: 'Trending', icon: 'trending', href: function () { return OR.trendingHref(); } },
+        { key: 'subs', label: 'Subscriptions', icon: 'users', href: function () { return OR.subsHref(); } },
         { key: 'library', label: 'You', icon: 'library', keys: ['library', 'history'], href: function () { return OR.libraryHref('history'); } }
     ];
 
     const CHIP_ICONS = {
-        films: 'film', noir: 'moon', scifi: 'reel', animation: 'play', silent: 'volumeLow',
-        comedy: 'film', documentary: 'info', shorts: 'clock', tv: 'tv', music: 'music'
+        films: 'film', noir: 'moon', scifi: 'reel', animation: 'play', silent: 'volumeLow', comedy: 'film',
+        documentary: 'info', western: 'compass', horror: 'eyeOff', shorts: 'clock', tv: 'tv', music: 'music'
     };
 
     function navHTML(items, active, className, size) {
@@ -57,7 +58,7 @@
     }
 
     function logoHTML() {
-        return '<a class="logo" href="' + OR.href('index.html') + '" aria-label="XPDevs Videos home">' +
+        return '<a class="logo" href="' + OR.homeHref() + '" aria-label="XPDevs Videos home">' +
             '<span class="logo-mark" aria-hidden="true">XP</span>' +
             '<span class="logo-text">XPDevs<span class="logo-sub">Videos</span></span>' +
         '</a>';
@@ -177,7 +178,7 @@
                         logoHTML() +
                     '</div>' +
                     '<div class="mh-center">' +
-                        '<form class="search-form" id="topbarSearch" role="search" action="' + OR.href('search/index.html') + '" method="get">' +
+                        '<form class="search-form" id="topbarSearch" role="search" action="' + OR.href('search/') + '" method="get">' +
                             '<button class="icon-btn search-back" id="searchBack" type="button" aria-label="Back">' + OR.icon('back', 20) + '</button>' +
                             '<div class="search-field">' +
                                 '<span class="sf-icon">' + OR.icon('search', 18) + '</span>' +
@@ -217,7 +218,8 @@
                             '</section>' +
                             '<div class="rail-sep"></div>' +
                             '<footer class="rail-footer">' +
-                                '<a href="' + OR.href('about/index.html') + '">About</a>' +
+                                '<a href="' + OR.aboutHref() + '">About</a>' +
+                                '<a href="' + OR.trendingHref() + '">Trending</a>' +
                                 '<a href="https://github.com/XPDevs" target="_blank" rel="noopener">XPDevs</a>' +
                                 '<a href="https://archive.org" target="_blank" rel="noopener">archive.org</a>' +
                                 '<span class="rail-copy">© 2026 XPDevs · Films and music from archive.org</span>' +
@@ -252,7 +254,7 @@
                     '</section>' +
                     '<div class="drawer-sep"></div>' +
                     '<nav class="drawer-nav">' +
-                        '<a class="rail-item" href="' + OR.href('about/index.html') + '">' + OR.icon('info', 21) + '<span class="ri-label">About XPDevs Videos</span></a>' +
+                        '<a class="rail-item" href="' + OR.aboutHref() + '">' + OR.icon('info', 21) + '<span class="ri-label">About XPDevs Videos</span></a>' +
                         '<button class="rail-item" type="button" id="drawerSettings">' + OR.icon('settings', 21) + '<span class="ri-label">Settings</span></button>' +
                     '</nav>' +
                 '</aside>' +
@@ -344,7 +346,7 @@
         const page = 1 + Math.floor(Math.random() * 3);
         OR.IA.search({ q: 'mediatype:(movies) AND collection:(feature_films)', rows: 30, page: page, sort: 'downloads desc' })
             .then(function (result) {
-                const docs = OR.Rec.filter(OR.Rank.dedupe(result.docs));
+                const docs = OR.Rec.clean(result.docs);
                 if (!docs.length) throw new Error('No films');
                 const pick = docs[Math.floor(Math.random() * docs.length)];
                 location.href = OR.watchHref(pick.id);
@@ -370,22 +372,64 @@
         location.href = OR.searchHref({ q: query });
     }
 
-    function suggestionsFor(value) {
+    /* Live suggestions: local history and categories appear at once, then
+       matching Archive titles arrive a moment later. */
+    const remoteSuggest = { cache: new Map(), seq: 0, timer: null };
+
+    function remoteDocs(text) {
+        const key = text.toLowerCase();
+        if (remoteSuggest.cache.has(key)) return Promise.resolve(remoteSuggest.cache.get(key));
+        const clean = OR.escapeLucene(text);
+        if (!clean) return Promise.resolve([]);
+        /* Trailing wildcard: typing "pop" also finds Popeye, "chapl" finds Chaplin. */
+        const prefix = clean.indexOf(' ') === -1 && clean.length >= 3 ? ' OR title:(' + clean + '*)' : '';
+        const query = '(mediatype:movies OR mediatype:audio) AND (title:(' + clean + ')' + prefix + ' OR creator:(' + clean + '))';
+        return OR.IA.search({ q: query, rows: 20, sort: 'downloads desc' }).then(function (result) {
+            const ranked = OR.Rank.ranked(OR.Rank.dedupe(result.docs), text);
+            /* Mix films and music so one kind cannot fill every row. */
+            const films = ranked.filter(function (doc) { return doc.mediatype !== 'audio'; });
+            const music = ranked.filter(function (doc) { return doc.mediatype === 'audio'; });
+            const docs = [];
+            for (let i = 0; docs.length < 5 && (i < films.length || i < music.length); i += 1) {
+                if (films[i]) docs.push(films[i]);
+                if (docs.length < 5 && music[i]) docs.push(music[i]);
+            }
+            remoteSuggest.cache.set(key, docs);
+            if (remoteSuggest.cache.size > 40) remoteSuggest.cache.delete(remoteSuggest.cache.keys().next().value);
+            return docs;
+        }).catch(function () { return []; });
+    }
+
+    function suggestionsFor(value, remote) {
         const text = String(value || '').trim();
         const lower = text.toLowerCase();
         const out = [];
         const archiveId = OR.identifierFromUrl(text);
         if (archiveId) {
-            out.push({ kind: 'Archive item', label: archiveId, icon: 'film', run: function () { location.href = OR.watchHref(archiveId); } });
+            out.push({ kind: 'Archive item', label: archiveId, icon: 'film', run: function () { OR.Store.addSearch(text); location.href = OR.watchHref(archiveId); } });
         }
+        /* Filter here, not when caching, so switching the adult filter updates suggestions at once. */
+        OR.Safe.filter(remote || []).forEach(function (doc) {
+            out.push({
+                kind: doc.mediatype === 'audio' ? 'Music' : 'Film',
+                label: doc.title,
+                sub: [
+                    doc.creator && doc.creator !== 'Internet Archive' ? OR.summarize(doc.creator, 34) : '',
+                    doc.year || '',
+                    doc.downloads ? OR.fmtCount(doc.downloads) + ' views' : ''
+                ].filter(Boolean).join(' · '),
+                icon: doc.mediatype === 'audio' ? 'music' : 'film',
+                run: function () { OR.Store.addSearch(text); location.href = OR.watchHref(doc.id); }
+            });
+        });
         OR.Store.searches().filter(function (term) {
             return !lower || term.toLowerCase().indexOf(lower) > -1;
-        }).slice(0, 4).forEach(function (term) {
+        }).slice(0, 3).forEach(function (term) {
             out.push({ kind: 'Recent', label: term, icon: 'history', run: function () { goSearch(term); } });
         });
         OR.CHIPS.filter(function (chip) {
             return chip.key !== 'all' && (!lower || chip.label.toLowerCase().indexOf(lower) > -1);
-        }).slice(0, 3).forEach(function (chip) {
+        }).slice(0, 2).forEach(function (chip) {
             out.push({ kind: 'Browse', label: chip.label, icon: 'film', run: function () { location.href = OR.searchHref({ chip: chip.key }); } });
         });
         if (text) {
@@ -397,7 +441,7 @@
             if (seen.has(key)) return false;
             seen.add(key);
             return true;
-        }).slice(0, 8);
+        }).slice(0, 9);
     }
 
     function wireSearch() {
@@ -409,29 +453,56 @@
 
         let items = [];
         let index = -1;
+        let typing = false;
+
+        function cancelRemote() {
+            remoteSuggest.seq += 1;
+            clearTimeout(remoteSuggest.timer);
+            remoteSuggest.timer = null;
+        }
 
         function hide() {
+            cancelRemote();
+            typing = false;
             panel.classList.remove('show');
             panel.innerHTML = '';
             index = -1;
         }
 
         function paint() {
-            if (!items.length) { hide(); return; }
+            if (!items.length && !typing) { hide(); return; }
             panel.innerHTML = items.map(function (item, i) {
                 return '<button type="button" class="suggest-item' + (i === index ? ' highlighted' : '') + '" role="option" aria-selected="' + (i === index) + '" data-i="' + i + '">' +
                     '<span class="s-ico">' + OR.icon(item.icon, 17) + '</span>' +
-                    '<span>' + OR.esc(item.label) + '</span>' +
+                    '<span class="s-text"><span class="s-label">' + OR.esc(item.label) + '</span>' +
+                        (item.sub ? '<span class="s-sub">' + OR.esc(item.sub) + '</span>' : '') +
+                    '</span>' +
                     '<span class="s-kind">' + OR.esc(item.kind) + '</span>' +
                 '</button>';
-            }).join('');
+            }).join('') + (typing ? '<div class="suggest-note"><span class="spinner spinner-xs"></span>Searching archive.org…</div>' : '');
             panel.classList.add('show');
         }
 
         function refresh() {
-            items = suggestionsFor(input.value);
+            const text = input.value.trim();
+            cancelRemote();
             index = -1;
+            const cached = remoteSuggest.cache.get(text.toLowerCase()) || [];
+            items = suggestionsFor(text, cached);
+            typing = text.length >= 2 && !OR.identifierFromUrl(text) && !remoteSuggest.cache.has(text.toLowerCase());
             paint();
+            if (!typing) return;
+            const seq = remoteSuggest.seq;
+            remoteSuggest.timer = setTimeout(function () {
+                remoteDocs(text).then(function (docs) {
+                    if (seq !== remoteSuggest.seq) return;
+                    typing = false;
+                    if (document.activeElement !== input) return;
+                    items = suggestionsFor(input.value, docs);
+                    index = -1;
+                    paint();
+                });
+            }, 180);
         }
 
         function echo() {
@@ -449,7 +520,9 @@
             echo();
             refresh();
         });
-        input.addEventListener('focus', refresh);
+        input.addEventListener('focus', function () {
+            refresh();
+        });
         if (clear) clear.addEventListener('click', function () {
             input.value = '';
             echo();
@@ -528,6 +601,14 @@
                     '<div><div class="mr-label">Expanded sidebar</div><p class="mr-hint">Show labels in the left rail on wide screens.</p></div>' +
                     '<label class="switch"><input type="checkbox" id="railPref" aria-label="Expanded sidebar"><span></span></label>' +
                 '</div>' +
+                '<div class="modal-row">' +
+                    '<div><div class="mr-label">High-quality thumbnails</div><p class="mr-hint">Upgrade Archive posters to sharper stills and film frames. Off automatically on data saver.</p></div>' +
+                    '<label class="switch"><input type="checkbox" id="hqPref" aria-label="High-quality thumbnails"><span></span></label>' +
+                '</div>' +
+                '<div class="modal-row">' +
+                    '<div><div class="mr-label">Adult content filter</div><p class="mr-hint">Hide films that look like sex, nudity or porn from feeds, search, shelves, suggestions and related videos. Checked in this browser against a local word list.</p></div>' +
+                    '<label class="switch"><input type="checkbox" id="adultPref" aria-label="Adult content filter"><span></span></label>' +
+                '</div>' +
                 '<div class="modal-sep"></div>' +
                 '<div class="modal-row">' +
                     '<div><div class="mr-label">Recommendations</div><p class="mr-hint" id="recsHint">' +
@@ -545,7 +626,7 @@
                 '</div>' +
                 '<div class="modal-sep"></div>' +
                 '<div class="modal-row">' +
-                    '<a class="btn btn-sm" href="' + OR.href('about/index.html') + '">About XPDevs Videos</a>' +
+                    '<a class="btn btn-sm" href="' + OR.aboutHref() + '">About XPDevs Videos</a>' +
                     '<span class="modal-note" style="text-align:right">An XPDevs product.<br>Films from archive.org.</span>' +
                 '</div>' +
             '</div>' +
@@ -587,6 +668,23 @@
         railPref.checked = railIsFull();
         railPref.addEventListener('change', function () { applyRail(railPref.checked); });
 
+        const hqPref = layer.wrap.querySelector('#hqPref');
+        hqPref.checked = prefs.hqThumbs !== false;
+        hqPref.addEventListener('change', function () {
+            OR.Store.pref('hqThumbs', hqPref.checked);
+            OR.toast(hqPref.checked ? 'High-quality thumbnails are on' : 'High-quality thumbnails are off');
+        });
+
+        /* The adult filter changes what is already on screen, so save the choice
+           and reload. That drops hidden films at once and brings them back when
+           the filter is switched off. */
+        const adultPref = layer.wrap.querySelector('#adultPref');
+        adultPref.checked = prefs.adultFilter !== false;
+        adultPref.addEventListener('change', function () {
+            OR.Store.pref('adultFilter', adultPref.checked);
+            location.reload();
+        });
+
         const resetRecs = layer.wrap.querySelector('[data-reset-recs]');
         resetRecs.addEventListener('click', function () {
             if (!OR.Store.dismissed().length) return;
@@ -622,7 +720,7 @@
                 onConfirm: function () {
                     OR.Store.clearAll();
                     OR.applyTheme();
-                    location.href = OR.href('index.html');
+                    location.href = OR.homeHref();
                 }
             });
         });
